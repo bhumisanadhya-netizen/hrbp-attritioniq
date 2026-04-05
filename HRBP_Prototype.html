@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HRBP Attrition Risk Tool</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f4f8; color: #222; min-height: 100vh; }
+
+  /* NAV */
+  nav { background: #1e3a5f; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; height: 60px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+  nav .brand { color: white; font-size: 1.15em; font-weight: 700; letter-spacing: 0.5px; }
+  nav .brand span { color: #64b5f6; }
+  nav .tabs { display: flex; gap: 4px; }
+  nav .tab { color: #90caf9; padding: 8px 18px; border-radius: 6px; cursor: pointer; font-size: 0.9em; transition: all 0.2s; border: none; background: transparent; }
+  nav .tab:hover { background: rgba(255,255,255,0.1); color: white; }
+  nav .tab.active { background: #2d6a9f; color: white; font-weight: 600; }
+  nav .user { color: #90caf9; font-size: 0.85em; }
+
+  /* PAGES */
+  .page { display: none; padding: 32px; max-width: 1100px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  .card { background: white; border-radius: 12px; padding: 28px; box-shadow: 0 2px 12px rgba(0,0,0,0.07); margin-bottom: 24px; }
+  .card h2 { font-size: 1.2em; color: #1e3a5f; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 2px solid #e8eef5; }
+
+  /* FORM */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: 0.85em; font-weight: 600; color: #444; text-transform: uppercase; letter-spacing: 0.4px; }
+  input, select, textarea { border: 1.5px solid #dde3ea; border-radius: 8px; padding: 10px 14px; font-size: 0.95em; font-family: inherit; transition: border 0.2s; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: #2d6a9f; box-shadow: 0 0 0 3px rgba(45,106,159,0.1); }
+  textarea { resize: vertical; min-height: 90px; }
+
+  /* SIGNALS */
+  .signals-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .signal-item { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 14px; }
+  .signal-item label { font-size: 0.8em; color: #555; display: block; margin-bottom: 8px; font-weight: 600; }
+  .signal-item .radio-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .signal-item .radio-row input[type=radio] { display: none; }
+  .signal-item .radio-row label { font-size: 0.8em; padding: 5px 12px; border-radius: 20px; border: 1.5px solid #cdd5df; cursor: pointer; color: #555; font-weight: 500; text-transform: none; letter-spacing: 0; transition: all 0.15s; }
+  .signal-item .radio-row input[type=radio]:checked + label { border-color: #2d6a9f; background: #2d6a9f; color: white; }
+
+  /* BUTTONS */
+  .btn { padding: 11px 28px; border-radius: 8px; border: none; cursor: pointer; font-size: 0.95em; font-weight: 600; font-family: inherit; transition: all 0.2s; }
+  .btn-primary { background: #1e3a5f; color: white; }
+  .btn-primary:hover { background: #2d6a9f; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(30,58,95,0.3); }
+  .btn-secondary { background: white; color: #1e3a5f; border: 1.5px solid #1e3a5f; }
+  .btn-secondary:hover { background: #f0f4f8; }
+  .btn-danger { background: #fee2e2; color: #991b1b; }
+  .btn-danger:hover { background: #fecaca; }
+  .btn-sm { padding: 6px 14px; font-size: 0.82em; }
+  .btn-row { display: flex; gap: 12px; margin-top: 22px; }
+
+  /* RESULT */
+  #result { display: none; }
+  .risk-header { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; flex-wrap: wrap; }
+  .risk-badge { padding: 8px 22px; border-radius: 30px; font-size: 1.1em; font-weight: 800; letter-spacing: 1px; }
+  .risk-LOW { background: #d1fae5; color: #065f46; }
+  .risk-MEDIUM { background: #fef3c7; color: #92400e; }
+  .risk-HIGH { background: #fee2e2; color: #991b1b; }
+  .risk-score { font-size: 2.2em; font-weight: 800; color: #1e3a5f; }
+  .risk-score span { font-size: 0.5em; color: #888; font-weight: 400; }
+  .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .result-box { background: #f8fafc; border-radius: 10px; padding: 18px; }
+  .result-box h4 { font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.5px; color: #666; margin-bottom: 10px; }
+  .result-box ul { padding-left: 18px; }
+  .result-box li { font-size: 0.92em; margin: 6px 0; line-height: 1.5; }
+  .action-window { background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 8px; padding: 12px 18px; display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .action-window .aw-label { font-size: 0.8em; color: #3b82f6; text-transform: uppercase; font-weight: 700; }
+  .action-window .aw-value { font-size: 1em; font-weight: 700; color: #1e3a5f; }
+  .signal-breakdown { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 16px 0; }
+  .sb-item { text-align: center; background: #f8fafc; border-radius: 8px; padding: 10px 6px; border: 1.5px solid #e2e8f0; }
+  .sb-item .sb-label { font-size: 0.72em; color: #666; margin-bottom: 6px; }
+  .sb-dot { width: 14px; height: 14px; border-radius: 50%; margin: 0 auto 4px; }
+  .sb-dot.green { background: #10b981; }
+  .sb-dot.yellow { background: #f59e0b; }
+  .sb-dot.red { background: #ef4444; }
+  .sb-dot.gray { background: #d1d5db; }
+  .sb-score { font-size: 0.8em; font-weight: 700; }
+
+  /* DASHBOARD */
+  .dashboard-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 24px; }
+  .stat-card { background: white; border-radius: 12px; padding: 22px 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.07); display: flex; align-items: center; gap: 16px; }
+  .stat-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.4em; }
+  .stat-icon.green { background: #d1fae5; }
+  .stat-icon.yellow { background: #fef3c7; }
+  .stat-icon.red { background: #fee2e2; }
+  .stat-num { font-size: 2em; font-weight: 800; color: #1e3a5f; }
+  .stat-label { font-size: 0.82em; color: #666; }
+  .employee-table { width: 100%; border-collapse: collapse; }
+  .employee-table th { background: #f0f4f8; padding: 11px 16px; text-align: left; font-size: 0.82em; text-transform: uppercase; color: #666; letter-spacing: 0.4px; }
+  .employee-table td { padding: 12px 16px; border-bottom: 1px solid #f0f4f8; font-size: 0.93em; vertical-align: middle; }
+  .employee-table tr:hover td { background: #f8fafc; }
+  .pill { display: inline-block; padding: 3px 12px; border-radius: 20px; font-size: 0.78em; font-weight: 700; }
+  .pill-low { background: #d1fae5; color: #065f46; }
+  .pill-medium { background: #fef3c7; color: #92400e; }
+  .pill-high { background: #fee2e2; color: #991b1b; }
+  .score-bar { display: flex; align-items: center; gap: 8px; }
+  .score-bar-bg { width: 80px; height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; }
+  .score-bar-fill { height: 100%; border-radius: 4px; transition: width 0.4s; }
+  .empty-state { text-align: center; padding: 60px 20px; color: #888; }
+  .empty-state .es-icon { font-size: 3em; margin-bottom: 16px; }
+
+  /* PULSE CHECKER */
+  .question-card { background: white; border-radius: 10px; padding: 22px 26px; margin-bottom: 14px; box-shadow: 0 1px 6px rgba(0,0,0,0.06); border-left: 4px solid #2d6a9f; }
+  .question-card .q-num { font-size: 0.78em; color: #2d6a9f; font-weight: 700; text-transform: uppercase; margin-bottom: 6px; }
+  .question-card .q-text { font-size: 1em; color: #222; margin-bottom: 4px; }
+  .question-card .q-intent { font-size: 0.82em; color: #888; font-style: italic; }
+  .copy-btn { float: right; margin-top: -28px; }
+
+  /* TOAST */
+  #toast { position: fixed; bottom: 30px; right: 30px; background: #1e3a5f; color: white; padding: 12px 22px; border-radius: 8px; font-size: 0.9em; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 999; }
+  #toast.show { opacity: 1; }
+
+  /* MISC */
+  .section-title { font-size: 1.5em; font-weight: 700; color: #1e3a5f; margin-bottom: 6px; }
+  .section-sub { color: #666; font-size: 0.9em; margin-bottom: 24px; }
+  .divider { height: 1px; background: #e8eef5; margin: 24px 0; }
+  @media (max-width: 700px) {
+    .form-grid, .signals-grid, .result-grid, .dashboard-top, .signal-breakdown { grid-template-columns: 1fr; }
+    nav .tabs { gap: 2px; }
+    nav .tab { padding: 6px 10px; font-size: 0.8em; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="brand">HRBP <span>AttritionIQ</span></div>
+  <div class="tabs">
+    <button class="tab active" onclick="showPage('assess')">Risk Assessment</button>
+    <button class="tab" onclick="showPage('dashboard')">Dashboard</button>
+    <button class="tab" onclick="showPage('pulse')">Pulse Questions</button>
+  </div>
+  <div class="user">Bhumika Sanadhya · Tredence</div>
+</nav>
+
+<!-- ═══════════════ PAGE: ASSESS ═══════════════ -->
+<div class="page active" id="page-assess">
+
+  <div style="margin-bottom:24px;">
+    <div class="section-title">Employee Risk Assessment</div>
+    <div class="section-sub">Fill in the employee details and signal observations to generate an attrition risk profile.</div>
+  </div>
+
+  <div class="card">
+    <h2>Employee Information</h2>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Employee Name</label>
+        <input type="text" id="emp-name" placeholder="e.g. Priya Nair">
+      </div>
+      <div class="form-group">
+        <label>Role / Designation</label>
+        <input type="text" id="emp-role" placeholder="e.g. Business Analyst">
+      </div>
+      <div class="form-group">
+        <label>Team / Function</label>
+        <input type="text" id="emp-team" placeholder="e.g. Data & Analytics">
+      </div>
+      <div class="form-group">
+        <label>Manager Name</label>
+        <input type="text" id="emp-manager" placeholder="e.g. Rahul Mehta">
+      </div>
+      <div class="form-group">
+        <label>Tenure (years)</label>
+        <select id="emp-tenure">
+          <option value="">Select tenure</option>
+          <option value="0">Less than 6 months</option>
+          <option value="1">6–12 months</option>
+          <option value="2">1–2 years</option>
+          <option value="3">2–3 years</option>
+          <option value="4">3–5 years</option>
+          <option value="5">5+ years</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Last Promotion</label>
+        <select id="emp-promo">
+          <option value="">Select</option>
+          <option value="0">Within 6 months</option>
+          <option value="1">6–12 months ago</option>
+          <option value="2">1–2 years ago</option>
+          <option value="3">2+ years ago / Never</option>
+        </select>
+      </div>
+      <div class="form-group full">
+        <label>Connect Notes / Observations</label>
+        <textarea id="emp-notes" placeholder="Write anything the employee said or you observed during your connect..."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Signal Observations</h2>
+    <p style="color:#666; font-size:0.88em; margin-bottom:18px;">Rate each signal area based on what you observed. These drive the risk score.</p>
+    <div class="signals-grid">
+
+      <div class="signal-item">
+        <label>Behavioral Signals</label>
+        <div class="radio-row">
+          <input type="radio" name="sig-behavior" id="b0" value="0"><label for="b0">Normal</label>
+          <input type="radio" name="sig-behavior" id="b1" value="1"><label for="b1">Slightly withdrawn</label>
+          <input type="radio" name="sig-behavior" id="b2" value="2"><label for="b2">Clearly disengaged</label>
+        </div>
+      </div>
+
+      <div class="signal-item">
+        <label>Performance Signals</label>
+        <div class="radio-row">
+          <input type="radio" name="sig-perf" id="p0" value="0"><label for="p0">On track</label>
+          <input type="radio" name="sig-perf" id="p1" value="1"><label for="p1">Slight dip</label>
+          <input type="radio" name="sig-perf" id="p2" value="2"><label for="p2">Missed deadlines</label>
+        </div>
+      </div>
+
+      <div class="signal-item">
+        <label>Attendance Signals</label>
+        <div class="radio-row">
+          <input type="radio" name="sig-attend" id="a0" value="0"><label for="a0">Regular</label>
+          <input type="radio" name="sig-attend" id="a1" value="1"><label for="a1">Occasional unplanned</label>
+          <input type="radio" name="sig-attend" id="a2" value="2"><label for="a2">Frequent unplanned</label>
+        </div>
+      </div>
+
+      <div class="signal-item">
+        <label>Engagement Signals</label>
+        <div class="radio-row">
+          <input type="radio" name="sig-engage" id="e0" value="0"><label for="e0">Active</label>
+          <input type="radio" name="sig-engage" id="e1" value="1"><label for="e1">Somewhat passive</label>
+          <input type="radio" name="sig-engage" id="e2" value="2"><label for="e2">Disengaged</label>
+        </div>
+      </div>
+
+      <div class="signal-item">
+        <label>LinkedIn / External Activity</label>
+        <div class="radio-row">
+          <input type="radio" name="sig-ext" id="x0" value="0"><label for="x0">No activity</label>
+          <input type="radio" name="sig-ext" id="x1" value="1"><label for="x1">Profile updated</label>
+          <input type="radio" name="sig-ext" id="x2" value="2"><label for="x2">Open to Work / Recruiters</label>
+        </div>
+      </div>
+
+      <div class="signal-item">
+        <label>Manager Relationship</label>
+        <div class="radio-row">
+          <input type="radio" name="sig-mgr" id="m0" value="0"><label for="m0">Strong</label>
+          <input type="radio" name="sig-mgr" id="m1" value="1"><label for="m1">Neutral</label>
+          <input type="radio" name="sig-mgr" id="m2" value="2"><label for="m2">Strained / Absent</label>
+        </div>
+      </div>
+
+      <div class="signal-item">
+        <label>Growth / Career Clarity</label>
+        <div class="radio-row">
+          <input type="radio" name="sig-growth" id="g0" value="0"><label for="g0">Clear path</label>
+          <input type="radio" name="sig-growth" id="g1" value="1"><label for="g1">Unclear</label>
+          <input type="radio" name="sig-growth" id="g2" value="2"><label for="g2">Stagnant / Frustrated</label>
+        </div>
+      </div>
+
+      <div class="signal-item">
+        <label>Recognition & Appreciation</label>
+        <div class="radio-row">
+          <input type="radio" name="sig-recog" id="r0" value="0"><label for="r0">Feels valued</label>
+          <input type="radio" name="sig-recog" id="r1" value="1"><label for="r1">Sometimes overlooked</label>
+          <input type="radio" name="sig-recog" id="r2" value="2"><label for="r2">Feels invisible</label>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="assess()">Generate Risk Assessment</button>
+      <button class="btn btn-secondary" onclick="resetForm()">Clear Form</button>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="result">
+    <div class="card">
+      <div class="risk-header">
+        <div>
+          <div style="font-size:0.8em; color:#888; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px;">Attrition Risk Level</div>
+          <div id="res-badge"></div>
+        </div>
+        <div>
+          <div style="font-size:0.8em; color:#888; margin-bottom:2px; text-transform:uppercase; letter-spacing:0.5px;">Risk Score</div>
+          <div class="risk-score" id="res-score"></div>
+        </div>
+        <div>
+          <div style="font-size:0.8em; color:#888; margin-bottom:2px; text-transform:uppercase; letter-spacing:0.5px;">Classification</div>
+          <div id="res-class" style="font-size:1.1em; font-weight:700; color:#1e3a5f;"></div>
+        </div>
+      </div>
+
+      <div class="action-window">
+        <span style="font-size:1.5em;">⏱</span>
+        <div>
+          <div class="aw-label">Action Window</div>
+          <div class="aw-value" id="res-window"></div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:8px; font-size:0.85em; color:#666; font-weight:600; text-transform:uppercase; letter-spacing:0.4px;">Signal Breakdown</div>
+      <div class="signal-breakdown" id="res-signals"></div>
+
+      <div class="result-grid" style="margin-top:20px;">
+        <div class="result-box">
+          <h4>Top Risk Drivers</h4>
+          <ul id="res-drivers"></ul>
+        </div>
+        <div class="result-box">
+          <h4>Recommended Interventions</h4>
+          <ul id="res-interventions"></ul>
+        </div>
+        <div class="result-box">
+          <h4>Follow-up Questions to Ask</h4>
+          <ul id="res-questions"></ul>
+        </div>
+        <div class="result-box">
+          <h4>HRBP Action Summary</h4>
+          <div id="res-summary" style="font-size:0.92em; line-height:1.7; color:#333;"></div>
+        </div>
+      </div>
+
+      <div class="btn-row" style="margin-top:20px;">
+        <button class="btn btn-primary" onclick="saveToBoard()">Save to Dashboard</button>
+        <button class="btn btn-secondary" onclick="printResult()">Print / Save PDF</button>
+        <button class="btn btn-danger btn-sm" onclick="document.getElementById('result').style.display='none'">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════ PAGE: DASHBOARD ═══════════════ -->
+<div class="page" id="page-dashboard">
+
+  <div style="margin-bottom:24px; display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
+    <div>
+      <div class="section-title">Employee Risk Dashboard</div>
+      <div class="section-sub">Overview of all assessed employees and their attrition risk status.</div>
+    </div>
+    <button class="btn btn-primary" onclick="showPage('assess')">+ New Assessment</button>
+  </div>
+
+  <div class="dashboard-top">
+    <div class="stat-card">
+      <div class="stat-icon green">🟢</div>
+      <div><div class="stat-num" id="count-low">0</div><div class="stat-label">Low Risk</div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon yellow">🟡</div>
+      <div><div class="stat-num" id="count-med">0</div><div class="stat-label">Medium Risk</div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon red">🔴</div>
+      <div><div class="stat-num" id="count-high">0</div><div class="stat-label">High Risk</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>All Assessments</h2>
+    <div id="dashboard-empty" class="empty-state">
+      <div class="es-icon">📋</div>
+      <div style="font-size:1.05em; font-weight:600; color:#555;">No assessments yet</div>
+      <div style="margin-top:8px; font-size:0.9em;">Run your first risk assessment to see employees here.</div>
+      <button class="btn btn-primary" style="margin-top:18px;" onclick="showPage('assess')">Start Assessment</button>
+    </div>
+    <div id="dashboard-table-wrap" style="display:none; overflow-x:auto;">
+      <table class="employee-table">
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Role</th>
+            <th>Team</th>
+            <th>Manager</th>
+            <th>Score</th>
+            <th>Risk Level</th>
+            <th>Action Window</th>
+            <th>Date</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="dashboard-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════ PAGE: PULSE ═══════════════ -->
+<div class="page" id="page-pulse">
+
+  <div style="margin-bottom:24px;">
+    <div class="section-title">Pulse Check Questions</div>
+    <div class="section-sub">Structured questions for your 1:1 connects. Click any question to copy it.</div>
+  </div>
+
+  <div class="card">
+    <h2>Role & Workload</h2>
+    <div id="q-group-1"></div>
+  </div>
+  <div class="card">
+    <h2>Manager & Recognition</h2>
+    <div id="q-group-2"></div>
+  </div>
+  <div class="card">
+    <h2>Growth & Career</h2>
+    <div id="q-group-3"></div>
+  </div>
+  <div class="card">
+    <h2>Engagement & Wellbeing</h2>
+    <div id="q-group-4"></div>
+  </div>
+  <div class="card">
+    <h2>Closing / Risk Reveal</h2>
+    <div id="q-group-5"></div>
+  </div>
+
+</div>
+
+<div id="toast">Copied to clipboard!</div>
+
+<script>
+// ─── DATA STORE ───────────────────────────────────────────────────────────────
+let employees = JSON.parse(localStorage.getItem('hrbp_employees') || '[]');
+let lastResult = null;
+
+// ─── NAVIGATION ───────────────────────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  document.querySelectorAll('.tab').forEach(t => {
+    if (t.getAttribute('onclick').includes("'" + id + "'")) t.classList.add('active');
+  });
+  if (id === 'dashboard') renderDashboard();
+  if (id === 'pulse') renderPulseQuestions();
+}
+
+// ─── ASSESSMENT LOGIC ─────────────────────────────────────────────────────────
+function getVal(name) {
+  const el = document.querySelector(`input[name="${name}"]:checked`);
+  return el ? parseInt(el.value) : 0;
+}
+
+function assess() {
+  const name = document.getElementById('emp-name').value.trim() || 'Unknown Employee';
+  const role = document.getElementById('emp-role').value.trim() || 'N/A';
+  const team = document.getElementById('emp-team').value.trim() || 'N/A';
+  const manager = document.getElementById('emp-manager').value.trim() || 'N/A';
+  const tenureVal = parseInt(document.getElementById('emp-tenure').value) || 0;
+  const promoVal = parseInt(document.getElementById('emp-promo').value) || 0;
+  const notes = document.getElementById('emp-notes').value.trim();
+
+  const signals = {
+    behavior: getVal('sig-behavior'),
+    performance: getVal('sig-perf'),
+    attendance: getVal('sig-attend'),
+    engagement: getVal('sig-engage'),
+    external: getVal('sig-ext'),
+    manager: getVal('sig-mgr'),
+    growth: getVal('sig-growth'),
+    recognition: getVal('sig-recog')
+  };
+
+  // Weights: each signal max = 2, total max = 16 signals + 4 tenure/promo
+  let raw = Object.values(signals).reduce((a, b) => a + b, 0); // 0–16
+  if (promoVal >= 3) raw += 2;
+  else if (promoVal === 2) raw += 1;
+  if (tenureVal === 2 || tenureVal === 3) raw += 1; // 18–36 months = higher risk
+
+  // Notes keyword scan
+  const highWords = ['leaving','quit','offer','interviewing','tired','unfair','burned','bored','not happy','not valued','look elsewhere','other companies','done here'];
+  const medWords = ['okay','fine','just okay','not sure','confused','stuck','frustrated','overlooked'];
+  const notesLow = notes.toLowerCase();
+  highWords.forEach(w => { if (notesLow.includes(w)) raw += 2; });
+  medWords.forEach(w => { if (notesLow.includes(w)) raw += 1; });
+
+  // Normalise to 1–10
+  const maxRaw = 24;
+  let score = Math.round((raw / maxRaw) * 9) + 1;
+  score = Math.min(10, Math.max(1, score));
+
+  let level, classification, window_, color;
+  if (score <= 3) { level = 'LOW'; classification = 'Salvageable'; window_ = '60 days — proactive monitoring'; color = '#065f46'; }
+  else if (score <= 6) { level = 'MEDIUM'; classification = 'Needs Immediate Intervention'; window_ = '2 weeks — structured action required'; color = '#92400e'; }
+  else { level = 'HIGH'; classification = 'Likely to Exit'; window_ = '48–72 hours — escalate now'; color = '#991b1b'; }
+
+  const drivers = buildDrivers(signals, promoVal, tenureVal, notesLow);
+  const interventions = buildInterventions(level, signals);
+  const questions = buildQuestions(level, signals);
+  const summary = buildSummary(name, level, score, drivers);
+
+  // Render
+  document.getElementById('res-badge').innerHTML = `<span class="risk-badge risk-${level}">${level} RISK</span>`;
+  document.getElementById('res-score').innerHTML = `${score}<span> / 10</span>`;
+  document.getElementById('res-class').textContent = classification;
+  document.getElementById('res-window').textContent = window_;
+
+  renderSignalBreakdown(signals);
+  renderList('res-drivers', drivers);
+  renderList('res-interventions', interventions);
+  renderList('res-questions', questions);
+  document.getElementById('res-summary').innerHTML = summary;
+
+  document.getElementById('result').style.display = 'block';
+  document.getElementById('result').scrollIntoView({ behavior: 'smooth' });
+
+  lastResult = { name, role, team, manager, score, level, classification, window_, date: new Date().toLocaleDateString('en-IN'), drivers, interventions };
+}
+
+function buildDrivers(sig, promo, tenure, notes) {
+  const d = [];
+  if (sig.manager >= 2) d.push('Strained or absent manager relationship');
+  if (sig.growth >= 2) d.push('Career stagnation — no visible growth path');
+  if (sig.recognition >= 2) d.push('Feels invisible — effort not recognised');
+  if (sig.external >= 2) d.push('Actively exploring external opportunities');
+  if (sig.behavior >= 2) d.push('Behavioural withdrawal — mentally checking out');
+  if (sig.performance >= 2) d.push('Performance dip — declining commitment');
+  if (sig.engagement >= 2) d.push('Low engagement — disengaged from team and org');
+  if (sig.attendance >= 2) d.push('Frequent unplanned absences — avoidance pattern');
+  if (promo >= 3) d.push('No promotion in 2+ years — stagnation frustration');
+  if (tenure === 2 || tenure === 3) d.push('Tenure in high-risk flight window (1.5–3 years)');
+  if (notes.includes('offer') || notes.includes('interview')) d.push('Verbal signal of active job search');
+  if (!d.length) d.push('No strong risk drivers detected — maintain proactive connects');
+  return d.slice(0, 5);
+}
+
+function buildInterventions(level, sig) {
+  const all = [];
+  if (sig.manager >= 1) all.push('Facilitate a structured manager–employee conversation within 2 weeks');
+  if (sig.growth >= 1) all.push('Co-create a clear 12-month career path with the employee and their manager');
+  if (sig.recognition >= 1) all.push('Nominate for a visible cross-functional project or public recognition');
+  if (sig.external >= 1) all.push('Conduct a stay interview — understand what would make them stay');
+  if (sig.engagement >= 1) all.push('Assign a mentor or buddy to rebuild belonging and connection');
+  if (sig.performance >= 1) all.push('Rule out burnout — check workload and support mechanisms');
+  if (level === 'HIGH') all.unshift('Immediate stay conversation — acknowledge the situation directly');
+  if (level === 'HIGH') all.push('Loop in senior leader to personally affirm the employee\'s value');
+  if (!all.length) all.push('Continue regular 1:1 connects — no urgent action needed');
+  return all.slice(0, 4);
+}
+
+function buildQuestions(level, sig) {
+  const q = [];
+  if (level === 'HIGH') q.push('"Is there something specific that would change your mind about staying?"');
+  if (sig.manager >= 1) q.push('"How would you describe your relationship with your manager right now?"');
+  if (sig.growth >= 1) q.push('"Where do you see yourself in the next 12–18 months — here or elsewhere?"');
+  if (sig.external >= 1) q.push('"Have you been approached by other companies recently?"');
+  if (sig.recognition >= 1) q.push('"Do you feel like your contributions are being noticed by the right people?"');
+  q.push('"Is there anything you wanted to say today but held back?"');
+  return q.slice(0, 4);
+}
+
+function buildSummary(name, level, score, drivers) {
+  const urgency = { LOW: 'No immediate action needed.', MEDIUM: 'Action required within 2 weeks.', HIGH: 'Escalate within 48–72 hours.' };
+  return `<strong>${name}</strong> presents a <strong>${level} attrition risk</strong> (score: ${score}/10).
+  The primary concern is: <em>${drivers[0] || 'general disengagement'}</em>.
+  ${urgency[level]} Document this assessment and update after the next connect.`;
+}
+
+function renderSignalBreakdown(sig) {
+  const labels = { behavior:'Behavior', performance:'Performance', attendance:'Attendance', engagement:'Engagement', external:'External', manager:'Manager', growth:'Growth', recognition:'Recognition' };
+  const colors = ['green','yellow','red'];
+  let html = '';
+  for (const [k, v] of Object.entries(sig)) {
+    html += `<div class="sb-item"><div class="sb-label">${labels[k]}</div><div class="sb-dot ${colors[v]}"></div><div class="sb-score">${['Low','Med','High'][v]}</div></div>`;
+  }
+  document.getElementById('res-signals').innerHTML = html;
+}
+
+function renderList(id, items) {
+  document.getElementById(id).innerHTML = items.map(i => `<li>${i}</li>`).join('');
+}
+
+// ─── SAVE TO DASHBOARD ────────────────────────────────────────────────────────
+function saveToBoard() {
+  if (!lastResult) return;
+  employees.push(lastResult);
+  localStorage.setItem('hrbp_employees', JSON.stringify(employees));
+  toast('Saved to Dashboard!');
+}
+
+function deleteEmployee(index) {
+  employees.splice(index, 1);
+  localStorage.setItem('hrbp_employees', JSON.stringify(employees));
+  renderDashboard();
+}
+
+// ─── DASHBOARD ────────────────────────────────────────────────────────────────
+function renderDashboard() {
+  const low = employees.filter(e => e.level === 'LOW').length;
+  const med = employees.filter(e => e.level === 'MEDIUM').length;
+  const high = employees.filter(e => e.level === 'HIGH').length;
+  document.getElementById('count-low').textContent = low;
+  document.getElementById('count-med').textContent = med;
+  document.getElementById('count-high').textContent = high;
+
+  if (!employees.length) {
+    document.getElementById('dashboard-empty').style.display = 'block';
+    document.getElementById('dashboard-table-wrap').style.display = 'none';
+    return;
+  }
+  document.getElementById('dashboard-empty').style.display = 'none';
+  document.getElementById('dashboard-table-wrap').style.display = 'block';
+
+  const pillClass = { LOW: 'pill-low', MEDIUM: 'pill-medium', HIGH: 'pill-high' };
+  const barColor = { LOW: '#10b981', MEDIUM: '#f59e0b', HIGH: '#ef4444' };
+
+  document.getElementById('dashboard-body').innerHTML = employees.map((e, i) => `
+    <tr>
+      <td><strong>${e.name}</strong></td>
+      <td>${e.role}</td>
+      <td>${e.team}</td>
+      <td>${e.manager}</td>
+      <td>
+        <div class="score-bar">
+          <div class="score-bar-bg"><div class="score-bar-fill" style="width:${e.score*10}%;background:${barColor[e.level]}"></div></div>
+          <strong>${e.score}/10</strong>
+        </div>
+      </td>
+      <td><span class="pill ${pillClass[e.level]}">${e.level}</span></td>
+      <td style="font-size:0.85em; color:#555;">${e.window_.split('—')[0]}</td>
+      <td style="font-size:0.82em; color:#888;">${e.date}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteEmployee(${i})">Remove</button></td>
+    </tr>
+  `).join('');
+}
+
+// ─── PULSE QUESTIONS ─────────────────────────────────────────────────────────
+const pulseQuestions = {
+  'q-group-1': [
+    { q: "Tell me about your role — what does a typical day look like for you?", intent: "Understand role clarity and workload reality" },
+    { q: "How manageable is your workload right now on a scale of 1–5?", intent: "Surface burnout or overwhelm early" },
+    { q: "Is there anything in your work that feels unclear or ambiguous?", intent: "Identify role confusion or lack of direction" },
+  ],
+  'q-group-2': [
+    { q: "How would you describe your working relationship with your manager?", intent: "Manager trust — the #1 attrition driver" },
+    { q: "Do you feel like your work is noticed and appreciated?", intent: "Recognition deficit — often invisible until late" },
+    { q: "When was the last time you received meaningful feedback?", intent: "Coaching gap — disengagement follows quickly" },
+  ],
+  'q-group-3': [
+    { q: "Where do you see yourself in the next 12–18 months?", intent: "Future orientation — do they see a future here?" },
+    { q: "Do you feel like you're growing in this role?", intent: "Stagnation is the #2 reason people leave" },
+    { q: "Have you had a conversation about your career path recently?", intent: "Check if growth is being actively managed" },
+  ],
+  'q-group-4': [
+    { q: "What's going really well for you right now?", intent: "Anchors — what keeps them here" },
+    { q: "If you could change one thing about your work or team, what would it be?", intent: "First layer of frustration, safely framed" },
+    { q: "How are you feeling overall — energised or drained lately?", intent: "Wellbeing and burnout signal" },
+    { q: "Do you feel like you belong on this team?", intent: "Team belonging — quiet flight risk indicator" },
+  ],
+  'q-group-5': [
+    { q: "Is there something you wanted to raise today but weren't sure how to bring up?", intent: "Most honest answers live here — always ask this" },
+    { q: "On a scale of 1–10, how likely are you to still be here in 12 months? Why?", intent: "Direct but conversational — powerful if asked gently" },
+    { q: "What would make you feel more supported in your role?", intent: "Their ask — reveals the gap, signals trust" },
+  ]
+};
+
+function renderPulseQuestions() {
+  for (const [groupId, questions] of Object.entries(pulseQuestions)) {
+    document.getElementById(groupId).innerHTML = questions.map((item, i) => `
+      <div class="question-card" style="position:relative;">
+        <div class="q-num">Question ${i + 1}</div>
+        <div class="q-text">${item.q}</div>
+        <div class="q-intent">Intent: ${item.intent}</div>
+        <button class="btn btn-secondary btn-sm copy-btn" onclick="copyText(\`${item.q}\`)">Copy</button>
+      </div>
+    `).join('');
+  }
+}
+
+// ─── UTILS ────────────────────────────────────────────────────────────────────
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => toast('Copied!')).catch(() => toast('Copied!'));
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function resetForm() {
+  document.querySelectorAll('#page-assess input[type=text], #page-assess textarea').forEach(el => el.value = '');
+  document.querySelectorAll('#page-assess select').forEach(el => el.value = '');
+  document.querySelectorAll('#page-assess input[type=radio]').forEach(el => el.checked = false);
+  document.getElementById('result').style.display = 'none';
+}
+
+function printResult() { window.print(); }
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+renderPulseQuestions();
+</script>
+</body>
+</html>
